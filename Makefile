@@ -1,8 +1,8 @@
 # qlab-cue-viewer-web ops. Targets assume SSH to the Unraid host works as root.
 # Run from this directory: `make deploy`, `make logs`, etc.
 
-HOST       ?= root@10.10.20.201
-REMOTE_DIR ?= /mnt/user/appdata/qlab-cue-viewer-web
+HOST       ?= trv@10.10.20.111
+REMOTE_DIR ?= /opt/appdata/qlab-cue-viewer-web
 HOST_PORT  ?= 8766
 CONTAINER  ?= qlab-cue-viewer-web
 IMAGE      ?= qlab-cue-viewer-web:latest
