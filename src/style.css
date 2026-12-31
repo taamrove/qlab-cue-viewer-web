@@ -1663,3 +1663,116 @@ body.playhead-on .playhead {
 @media (max-height: 500px) and (min-width: 701px) {
   .workspace { right: auto; width: min(24rem, 60vw); border-right: 1px solid var(--line); }
 }
+
+/* ═══ Drawer: calmer editing ══════════════════════════════════════════════
+ * One heading style for every section, the edit form inside the list where
+ * the cue was tapped, and labels short enough to stay on one line so the
+ * three time inputs line up. */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--dim);
+  margin-bottom: -0.35rem;
+}
+.section-head .hint-inline { text-transform: none; letter-spacing: 0; font-size: 0.75rem; }
+.cue-edit { list-style: none; margin: 0.25rem 0; }
+.cue-edit .cue-form {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding: 0.8rem 0.85rem 0.85rem 1rem;
+  gap: 0.6rem;
+}
+.cue-form .form-title { font-size: 0.85rem; }
+.field-row.thirds { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+.field-row { align-items: end; }
+.field-hint { margin-top: -0.3rem; font-size: 0.72rem; }
+.cue-form textarea { min-height: 2.3rem; }
+.access-line { margin-top: auto; padding-top: 0.6rem; font-size: 0.75rem; color: var(--muted); }
+.access-line.locked { color: var(--dim); }
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-top: 0.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+/* Header action buttons (glyph only); labels show in the phone bottom bar. */
+.actions { display: flex; align-items: center; gap: 0.75rem; }
+.act-label { display: none; }
+.act-glyph { line-height: 1; }
+
+/* ═══ Phone layout ════════════════════════════════════════════════════════
+ * Header: back · title · status in one row (timecode drops to a second row
+ * when there is one). Controls: a labelled bar at the bottom, in thumb
+ * reach. Lanes: two lines — name left and countdown right on top, a
+ * full-width time track below — instead of a narrow strip beside a big
+ * countdown, where names collided with bars. */
+@media (max-width: 700px) {
+  .topbar { flex-wrap: wrap; align-items: center; }
+  .topbar .meta { display: contents; }
+  .topbar .status { order: 2; margin-left: 0; }
+  .topbar .tc { order: 3; flex: 1 0 100%; }
+
+  .bottom-nav {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.25rem;
+    padding: 0.3rem 0.5rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  #stage[hidden] + .bottom-nav { display: none; }
+  .bottom-nav .playhead-toggle {
+    flex: 1 1 0;
+    width: auto;
+    height: auto;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.4rem 0 0.35rem;
+    border: 0;
+    border-radius: 0.55rem;
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+  .bottom-nav .act-label { display: block; font-size: 0.66rem; letter-spacing: 0.02em; }
+
+  .lane {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name head" "track track";
+    row-gap: 0.3rem;
+    column-gap: 0.5rem;
+    padding: 0.55rem 0.9rem 0.65rem;
+  }
+  .lane-head { grid-area: head; padding-left: 0; gap: 0.35rem; justify-content: flex-end; min-height: 1.35rem; }
+  .lane-countdown { flex: 0 0 auto; font-size: 1rem; }
+  .lane-track { grid-area: track; height: 12px; }
+  .lane .lane-name-at-point,
+  .lane.instant .lane-name-at-point,
+  .lane.right-anchored .lane-name-at-point,
+  .lane.instant.right-anchored .lane-name-at-point {
+    left: 0;
+    top: auto;
+    bottom: calc(100% + 0.3rem);
+    transform: none;
+    padding: 0;
+    height: 1.35rem;
+    align-items: center;
+    max-width: calc(100% - 6.5rem);
+    font-size: 0.92rem;
+    text-shadow: none;
+  }
+  .lane-time-edge { display: none !important; }
+  .flag::before { width: 8px; height: 8px; }
+  .ruler { margin-left: 0.9rem; margin-right: 0.9rem; }
+  .playhead,
+  body.playhead-on .playhead { left: calc(0.9rem + (100% - 1.8rem) * var(--playhead, 0)); }
+
+  .demo-help > :not(#demo-reset) { display: none; }
+}

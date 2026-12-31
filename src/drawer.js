@@ -34,7 +34,7 @@ export function initDrawer(ctx) {
     todoError: $('todo-error'),
     relink: $('relink'), relinkWhy: $('relink-why'), relinkForm: $('relink-form'), relinkTo: $('relink-to'),
     relinkShift: $('relink-shift'), relinkMsg: $('relink-msg'), relinkOpen: $('relink-open'), moveResult: $('move-result'),
-    accessSummary: $('access-summary'), unlockForm: $('unlock-form'), editKey: $('edit-key'), unlockMsg: $('unlock-msg'),
+    accessSummary: $('access-summary'), accessLine: $('access-line'), unlockedRow: $('unlocked-row'), lockBtn: $('lock-btn'), cueCount: $('cue-count'), unlockForm: $('unlock-form'), editKey: $('edit-key'), unlockMsg: $('unlock-msg'),
     keyView: $('owner-key-view'), copyKey: $('copy-key'), useKey: $('use-key'),
     keyForm: $('key-form'), keyInput: $('key-input'),
     fltQlab: $('flt-qlab'), fltShared: $('flt-shared'), fltPrivate: $('flt-private'),
@@ -150,18 +150,28 @@ export function initDrawer(ctx) {
       renderTodos(key, key ? todos.filter((p) => p.target === key) : []);
       renderRelink(key, all.filter((c) => c.target === key).length, todos.filter((p) => p.target === key).length);
       el.deptList.replaceChildren(...deptsOf([...all, ...todos]).filter(Boolean).map((d) => new Option(d)));
-      renderAccess();
       tick();
     }
+    renderAccess();
     if (!el.panelFilter.hidden) renderFilters([...all, ...todos]);
   }
 
+  // The edit form opens IN the list, in place of the cue being edited (a new
+  // cue: at the top), so what you're editing is where you tapped — not at the
+  // bottom of the drawer under the to-dos.
   function renderList(cues) {
-    const sig = JSON.stringify(cues.map((c) => [c.id, c.at, c.label, c.dept, c.visibility, c.mine, c.duration, editing?.id === c.id]));
+    const sig = JSON.stringify([editing ? (editing.id ?? 'new') : null,
+      cues.map((c) => [c.id, c.at, c.label, c.dept, c.visibility, c.mine, c.duration])]);
     if (el.list.dataset.sig === sig) return;
     el.list.dataset.sig = sig;
-    el.listEmpty.hidden = cues.length > 0;
-    el.list.replaceChildren(...cues.map((c) => {
+    el.listEmpty.hidden = cues.length > 0 || !!editing;
+    el.cueCount.textContent = cues.length ? String(cues.length) : '';
+    // Someone else's change can re-render the list while you type: keep the
+    // caret where it was.
+    const active = document.activeElement;
+    const typing = active && el.form.contains(active);
+    const caret = typing && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
+    const rows = cues.map((c) => {
       const li = document.createElement('li');
       li.className = `cue-row ${c.visibility}${editing?.id === c.id ? ' selected' : ''}`;
       const btn = document.createElement('button');
@@ -182,12 +192,41 @@ export function initDrawer(ctx) {
       btn.append(t, icon, label, dept);
       if (!canEdit(c)) btn.title = 'Read only';
       li.appendChild(btn);
+      li.dataset.id = c.id;
       return li;
-    }));
+    });
+    if (editing) {
+      const li = document.createElement('li');
+      li.className = 'cue-edit';
+      li.appendChild(el.form);
+      const at = rows.findIndex((r) => r.dataset.id === editing.id);
+      if (at >= 0) rows[at] = li; else rows.unshift(li);
+    }
+    el.list.replaceChildren(...rows);
+    if (typing) {
+      active.focus({ preventScroll: true });
+      if (caret) try { active.setSelectionRange(...caret); } catch { /* not a text field */ }
+    }
   }
 
   function renderAccess() {
-    el.accessSummary.textContent = ctx.items.canEditShared ? '· can edit shared cues' : '· private cues only';
+    const can = ctx.items.canEditShared;
+    el.accessSummary.textContent = can ? 'unlocked' : 'locked';
+    el.unlockForm.hidden = can;
+    el.unlockedRow.hidden = !can;
+    // One quiet line on the Cues tab instead of the whole access block.
+    const sig = String(can);
+    if (el.accessLine.dataset.sig !== sig) {
+      el.accessLine.dataset.sig = sig;
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'link-btn';
+      go.textContent = can ? 'Settings' : 'Unlock';
+      go.onclick = () => { showTab('filter'); refresh(); if (!can) el.editKey.focus(); };
+      el.accessLine.replaceChildren(
+        document.createTextNode(can ? 'Editing shared cues · ' : 'Shared cues are read only · '), go);
+      el.accessLine.classList.toggle('locked', !can);
+    }
     const k = getOwnerKey();
     el.keyView.textContent = `••••••••${k.slice(-6)}`;
   }
@@ -442,15 +481,17 @@ export function initDrawer(ctx) {
     el.fDelete.hidden = readOnly || !cue.id;
     el.fDelete.textContent = 'Delete';
     el.fCancel.textContent = readOnly ? 'Close' : 'Cancel';
-    el.list.dataset.sig = '';        // re-render to highlight the row
-    if (!readOnly) setTimeout(() => { el.fLabel.focus(); el.fLabel.select(); }, 0);
-    el.form.scrollIntoView({ block: 'nearest' });
+    el.list.dataset.sig = '';        // re-render to put the form in place
+    refresh();
+    if (!readOnly) setTimeout(() => { el.fLabel.focus({ preventScroll: true }); el.fLabel.select(); }, 0);
+    setTimeout(() => el.form.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
   }
 
   function closeForm() {
     editing = null;
     el.form.hidden = true;
     el.list.dataset.sig = '';
+    refresh();
   }
 
   function formError(msg) {
@@ -519,10 +560,16 @@ export function initDrawer(ctx) {
     el.unlockMsg.textContent = 'Checking…';
     const ok = await ctx.items.relogin(key);
     ctx.setEditKey(ok ? key : '');
-    el.unlockMsg.textContent = ok
-      ? 'Unlocked: you can edit cues everyone sees.'
-      : key ? 'Wrong editor password.' : 'Locked: private cues only.';
+    el.unlockMsg.textContent = ok ? '' : key ? 'Wrong editor password.' : 'Locked: private cues only.';
     if (!ok) el.editKey.value = '';
+    refresh();
+  };
+
+  el.lockBtn.onclick = async () => {
+    el.editKey.value = '';
+    ctx.setEditKey('');
+    await ctx.items.relogin('');
+    el.unlockMsg.textContent = 'Locked: private cues only.';
     refresh();
   };
 

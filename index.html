@@ -57,13 +57,15 @@
             <span>f</span>
           </label>
         </div>
-        <button id="ws-toggle" class="playhead-toggle" title="Show the whole workspace"
-                aria-label="Show the whole workspace" aria-pressed="false">☰</button>
-        <button id="filter-btn" class="playhead-toggle" type="button" title="Filter what you see"
-                aria-label="Filter what you see" aria-pressed="false">⚲</button>
-        <button id="cues-btn" class="playhead-toggle" type="button" title="Custom cues"
-                aria-label="Custom cues" aria-pressed="false">★</button>
-        <button id="playhead-toggle" class="playhead-toggle" title="Toggle playhead overlay" aria-label="Toggle playhead overlay" aria-pressed="false">◐</button>
+        <div id="actions" class="actions">
+          <button id="ws-toggle" class="playhead-toggle" title="Show the whole workspace"
+                  aria-label="Show the whole workspace" aria-pressed="false"><span class="act-glyph" aria-hidden="true">☰</span><span class="act-label">Cue list</span></button>
+          <button id="filter-btn" class="playhead-toggle" type="button" title="What you see, and access"
+                  aria-label="Settings: what you see, and access" aria-pressed="false"><span class="act-glyph" aria-hidden="true">⚙</span><span class="act-label">Settings</span></button>
+          <button id="cues-btn" class="playhead-toggle" type="button" title="Custom cues"
+                  aria-label="Custom cues" aria-pressed="false"><span class="act-glyph" aria-hidden="true">★</span><span class="act-label">My cues</span></button>
+          <button id="playhead-toggle" class="playhead-toggle" title="Toggle playhead overlay" aria-label="Toggle playhead overlay" aria-pressed="false"><span class="act-glyph" aria-hidden="true">◐</span><span class="act-label">Playhead</span></button>
+        </div>
         <span id="ts" class="ts"></span>
         <span id="status" class="status disconnected">connecting…</span>
       </div>
@@ -93,8 +95,8 @@
     <aside id="drawer" class="drawer" hidden aria-label="Panel">
       <div class="drawer-head">
         <div class="drawer-tabs" role="tablist">
-          <button id="tab-cues" class="drawer-tab" role="tab" type="button">Custom cues</button>
-          <button id="tab-filter" class="drawer-tab" role="tab" type="button">Filter</button>
+          <button id="tab-cues" class="drawer-tab" role="tab" type="button">Cues</button>
+          <button id="tab-filter" class="drawer-tab" role="tab" type="button">Settings</button>
         </div>
         <button id="drawer-close" class="drawer-close" type="button" aria-label="Close">×</button>
       </div>
@@ -135,11 +137,12 @@
         </div>
         <p id="stamp-hint" class="hint"></p>
 
+        <div class="section-head"><span>Cues on this song</span><span id="cue-count" class="hint-inline"></span></div>
         <ul id="cue-list" class="cue-list"></ul>
         <p id="cue-list-empty" class="hint" hidden>No custom cues for this song yet.</p>
 
         <section class="todo-block" aria-labelledby="todo-title">
-          <div class="todo-head">
+          <div class="section-head">
             <span id="todo-title">Before this song</span>
             <span class="hint-inline">shown on the Next up card</span>
           </div>
@@ -161,13 +164,14 @@
             <span id="form-ro" class="ro-badge" hidden>read only</span>
           </div>
           <label class="field"><span>Label</span><input id="f-label" required maxlength="80"></label>
-          <div class="field-row">
-            <label class="field"><span>At (m:ss.s)</span><input id="f-at" inputmode="decimal" required></label>
-            <label class="field"><span>Length (s, 0 = flag)</span><input id="f-dur" inputmode="decimal" value="0"></label>
-            <label class="field"><span>Warn (s)</span><input id="f-warn" inputmode="decimal" value="10"></label>
+          <div class="field-row thirds">
+            <label class="field"><span>At</span><input id="f-at" inputmode="decimal" required placeholder="1:23.5"></label>
+            <label class="field"><span>Length</span><input id="f-dur" inputmode="decimal" value="0" placeholder="0"></label>
+            <label class="field"><span>Warn</span><input id="f-warn" inputmode="decimal" value="10" placeholder="10"></label>
           </div>
+          <p class="hint field-hint">Times as m:ss.s or seconds. Length 0 = a flag; Warn = seconds of heads-up before.</p>
           <div class="field-row">
-            <label class="field"><span>Department</span><input id="f-dept" list="dept-list" maxlength="24" placeholder="e.g. SFX"></label>
+            <label class="field"><span>Dept</span><input id="f-dept" list="dept-list" maxlength="24" placeholder="e.g. SFX"></label>
             <label class="field"><span>Visible to</span>
               <select id="f-vis">
                 <option value="shared">Everyone</option>
@@ -176,7 +180,7 @@
             </label>
           </div>
           <label class="field"><span>Song</span><select id="f-song"></select></label>
-          <label class="field"><span>Note</span><textarea id="f-note" rows="2" maxlength="500"></textarea></label>
+          <label class="field"><span>Note</span><textarea id="f-note" rows="1" maxlength="500" placeholder="Optional"></textarea></label>
           <div id="form-error" class="connect-error" hidden></div>
           <div class="form-actions">
             <button id="f-delete" class="danger-btn" type="button">Delete</button>
@@ -187,8 +191,25 @@
         </form>
         <datalist id="dept-list"></datalist>
 
-        <details class="access">
-          <summary>Access <span id="access-summary" class="hint-inline"></span></summary>
+        <p id="access-line" class="access-line"></p>
+      </section>
+
+      <!-- Filter panel -->
+      <section id="panel-filter" class="drawer-body" hidden>
+        <div class="section-head"><span>What you see</span><span class="hint-inline">this device only</span></div>
+        <label class="check"><input type="checkbox" id="flt-qlab"> QLab cues</label>
+        <label class="check"><input type="checkbox" id="flt-shared"> <span class="swatch shared"></span> Shared custom cues</label>
+        <label class="check"><input type="checkbox" id="flt-private"> <span class="swatch private"></span> My private cues</label>
+        <div class="filter-depts-head">
+          <span>Departments</span>
+          <span>
+            <button id="dept-all" class="link-btn" type="button">all</button> ·
+            <button id="dept-none" class="link-btn" type="button">none</button>
+          </span>
+        </div>
+        <div id="dept-checks" class="dept-checks"></div>
+        <section class="settings-group access" aria-labelledby="access-title">
+          <div class="section-head"><span id="access-title">Access</span><span id="access-summary" class="hint-inline"></span></div>
           <form id="unlock-form" class="unlock-form" autocomplete="off">
             <label class="field">
               <span>Editor password (to edit cues everyone sees)</span>
@@ -196,6 +217,10 @@
             </label>
             <button class="ghost-btn" type="submit">Unlock</button>
           </form>
+          <div id="unlocked-row" class="key-row" hidden>
+            <span class="hint">Unlocked: you can edit cues everyone sees.</span>
+            <button id="lock-btn" class="ghost-btn" type="button">Lock</button>
+          </div>
           <div id="unlock-msg" class="hint"></div>
           <div class="field">
             <span>Private key</span>
@@ -210,23 +235,7 @@
               <button class="ghost-btn" type="submit">Use key</button>
             </form>
           </div>
-        </details>
-      </section>
-
-      <!-- Filter panel -->
-      <section id="panel-filter" class="drawer-body" hidden>
-        <p class="hint">Only changes what <em>you</em> see on this device.</p>
-        <label class="check"><input type="checkbox" id="flt-qlab"> QLab cues</label>
-        <label class="check"><input type="checkbox" id="flt-shared"> <span class="swatch shared"></span> Shared custom cues</label>
-        <label class="check"><input type="checkbox" id="flt-private"> <span class="swatch private"></span> My private cues</label>
-        <div class="filter-depts-head">
-          <span>Departments</span>
-          <span>
-            <button id="dept-all" class="link-btn" type="button">all</button> ·
-            <button id="dept-none" class="link-btn" type="button">none</button>
-          </span>
-        </div>
-        <div id="dept-checks" class="dept-checks"></div>
+        </section>
       </section>
     </aside>
 

@@ -1696,6 +1696,26 @@ function setupWorkspacePanel() {
   };
 }
 
+// Phones: the action buttons move from the header to a bar under the
+// timeline, where thumbs reach them and there's room for a label under each
+// glyph. Moving the node keeps its listeners; CSS styles it per position.
+const PHONE_MQ = window.matchMedia('(max-width: 700px)');
+function placeActions() {
+  const actions = document.getElementById('actions');
+  const stage = document.getElementById('stage');
+  const meta = document.querySelector('#topbar .meta');
+  if (!actions || !stage || !meta) return;
+  if (PHONE_MQ.matches) {
+    if (actions.previousElementSibling !== stage) stage.after(actions);
+    actions.classList.add('bottom-nav');
+  } else {
+    if (actions.parentElement !== meta) meta.insertBefore(actions, document.getElementById('ts'));
+    actions.classList.remove('bottom-nav');
+  }
+}
+PHONE_MQ.addEventListener?.('change', placeActions);
+placeActions();
+
 function applyWorkspaceVisible(visible) {
   timelineEls.workspace.hidden = !visible;
   timelineEls.wsToggle.setAttribute('aria-pressed', String(visible));
