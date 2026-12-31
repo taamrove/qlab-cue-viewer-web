@@ -3,7 +3,7 @@
 import { parseTimecode, formatTimecode, tcToFrames, framesToTc } from './timecode.js';
 import { LtcOutput, canChooseOutput, listOutputDevices, revealDeviceLabels } from './ltc-out.js';
 import {
-  SongClock, normalizeCue, normalizePrecue, passesFilter, cueState, cueEnd, normalizeFilters,
+  SongClock, normalizeCue, normalizePrecue, resolveChains, passesFilter, cueState, cueEnd, normalizeFilters,
   pathKey, itemTime, flattenWorkspace, SONG_TYPES, MAX_EXTRAPOLATE_S,
   buildAnchor, rankRelinkCandidates, isSongUnit, allIds, timelineTime, GROUP_MODE, GROUP_MODE_LABEL,
 } from './customCues.js';
@@ -314,7 +314,7 @@ function allCues() {
     const c = normalizeCue(it);
     if (c) out.push(c);
   }
-  return out;
+  return resolveChains(out);
 }
 function allPrecues() {
   const out = [];

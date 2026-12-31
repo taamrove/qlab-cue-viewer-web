@@ -8,8 +8,11 @@
 // before item anchoring are tied to a whole group ('grp:<path>').
 
 import {
-  buildCueData, buildPrecueData, deptsOf, fmtPrecise, NO_DEPT, parseTime, parseShift,
+  buildCueData, buildPrecueData, chainDescendants, deptsOf, fmtPrecise, NO_DEPT, parseTime, parseShift,
 } from './customCues.js';
+
+// Signed offset for chained cues, in the same m:ss.s style as times.
+const fmtOffset = (o) => `${o < 0 ? '-' : '+'}${Math.abs(o) < 60 ? Math.abs(o).toFixed(1) : fmtPrecise(Math.abs(o))}`;
 import { getOwnerKey, setOwnerKey } from './itemsClient.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +31,7 @@ export function initDrawer(ctx) {
     form: $('cue-form'), formTitle: $('form-title'), formRo: $('form-ro'), formError: $('form-error'),
     fLabel: $('f-label'), fAt: $('f-at'), fDur: $('f-dur'), fWarn: $('f-warn'), fDept: $('f-dept'),
     fVis: $('f-vis'), fSong: $('f-song'), fNote: $('f-note'),
+    fAfter: $('f-after'), fAtLabel: $('f-at-label'), fTimeHint: $('f-time-hint'),
     fDelete: $('f-delete'), fCancel: $('f-cancel'), fSave: $('f-save'),
     deptList: $('dept-list'),
     todoList: $('todo-list'), todoForm: $('todo-form'), todoInput: $('todo-input'), todoVis: $('todo-vis'),
@@ -186,6 +190,15 @@ export function initDrawer(ctx) {
       const label = document.createElement('span');
       label.className = 'cue-row-label';
       label.textContent = c.label;
+      if (c.chain) {
+        const ch = document.createElement('span');
+        ch.className = `cue-row-chain${c.chain.ok ? '' : ' broken'}`;
+        ch.textContent = c.chain.ok ? ` ↳ ${fmtOffset(c.chain.offset)}` : ' ↳ ?';
+        ch.title = c.chain.ok
+          ? `${fmtOffset(c.chain.offset)} after “${c.chain.label}” — moves with it`
+          : 'The cue this follows is gone (or not visible here); it stays at its last time';
+        label.appendChild(ch);
+      }
       const dept = document.createElement('span');
       dept.className = 'cue-row-dept';
       dept.textContent = c.dept;
@@ -466,7 +479,7 @@ export function initDrawer(ctx) {
     el.formRo.hidden = !readOnly;
     el.formError.hidden = true;
     el.fLabel.value = cue.label;
-    el.fAt.value = fmtPrecise(cue.at);
+    el.fAt.value = cue.after && cue.chain?.ok ? fmtOffset(cue.after.offset) : fmtPrecise(cue.at);
     el.fDur.value = String(cue.duration ?? 0);
     el.fWarn.value = String(cue.warn ?? 10);
     el.fDept.value = cue.dept ?? '';
@@ -476,7 +489,8 @@ export function initDrawer(ctx) {
     el.fVis.options[0].disabled = !ctx.items.canEditShared;
     el.fVis.options[0].textContent = ctx.items.canEditShared ? 'Everyone' : 'Everyone (needs editor password)';
     el.fVis.value = cue.visibility;
-    for (const f of [el.fLabel, el.fAt, el.fDur, el.fWarn, el.fDept, el.fVis, el.fSong, el.fNote]) f.disabled = readOnly;
+    fillAfterOptions(cue.chain?.ok ? cue.after.id : '');
+    for (const f of [el.fLabel, el.fAt, el.fDur, el.fWarn, el.fDept, el.fVis, el.fSong, el.fNote, el.fAfter]) f.disabled = readOnly;
     el.fSave.hidden = readOnly;
     el.fDelete.hidden = readOnly || !cue.id;
     el.fDelete.textContent = 'Delete';
@@ -486,6 +500,62 @@ export function initDrawer(ctx) {
     if (!readOnly) setTimeout(() => { el.fLabel.focus({ preventScroll: true }); el.fLabel.select(); }, 0);
     setTimeout(() => el.form.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
   }
+
+  // ─── chained timing ───────────────────────────────────────────────────────
+
+  const cueById = (id) => ctx.getAllCues().find((c) => c.id === id) ?? null;
+
+  // "After <cue>" choices: cues on the form's song, minus this cue and the
+  // ones already following it (that would loop). A shared cue can only
+  // follow a shared one — others can't see your private cues.
+  function fillAfterOptions(selected) {
+    const self = editing?.id ?? null;
+    const all = ctx.getAllCues();
+    const blocked = self ? chainDescendants(all, self) : new Set();
+    const shared = el.fVis.value === 'shared';
+    const opts = [new Option('At a song time', '')];
+    for (const c of all.filter((x) => x.target === el.fSong.value).sort((a, b) => a.at - b.at)) {
+      if (c.id === self || blocked.has(c.id)) continue;
+      const o = new Option(`After ${c.visibility === 'private' ? '◆' : '★'} ${c.label} (${fmtPrecise(c.at)})`, c.id);
+      if (shared && c.visibility !== 'shared') { o.disabled = true; o.textContent += ' · only me'; }
+      opts.push(o);
+    }
+    el.fAfter.replaceChildren(...opts);
+    el.fAfter.value = opts.some((o) => o.value === selected && !o.disabled) ? selected : '';
+    el.fAfter.dataset.prev = el.fAfter.value;
+    updateTimingUi();
+  }
+
+  // Song time of what's in the time field right now, in either mode.
+  function formTime(anchorId = el.fAfter.value) {
+    if (!anchorId) return parseTime(el.fAt.value);
+    const a = cueById(anchorId);
+    const off = parseShift(el.fAt.value);
+    return a && off !== null ? Math.max(0, a.at + off) : null;
+  }
+
+  function updateTimingUi() {
+    const a = el.fAfter.value ? cueById(el.fAfter.value) : null;
+    el.fAtLabel.textContent = a ? 'Offset' : 'At';
+    el.fAt.placeholder = a ? '+4.0' : '1:23.5';
+    const t = formTime();
+    el.fTimeHint.textContent = a
+      ? (t !== null ? `Fires at ${fmtPrecise(t)} — moves when “${a.label}” moves. Use - for before it.` : 'Offset like +4, -1.5 or +0:12.')
+      : 'Times as m:ss.s or seconds. Length 0 = a flag; Warn = seconds of heads-up before.';
+  }
+
+  // Switching mode keeps the cue where it is: the field is converted
+  // between song time and offset.
+  el.fAfter.onchange = () => {
+    const t = formTime(el.fAfter.dataset.prev);
+    const a = el.fAfter.value ? cueById(el.fAfter.value) : null;
+    if (t !== null) el.fAt.value = a ? fmtOffset(t - a.at) : fmtPrecise(t);
+    el.fAfter.dataset.prev = el.fAfter.value;
+    updateTimingUi();
+  };
+  el.fAt.addEventListener('input', updateTimingUi);
+  el.fSong.addEventListener('change', () => fillAfterOptions(''));
+  el.fVis.addEventListener('change', () => fillAfterOptions(el.fAfter.value));
 
   function closeForm() {
     editing = null;
@@ -502,7 +572,12 @@ export function initDrawer(ctx) {
   el.form.onsubmit = async (e) => {
     e.preventDefault();
     if (!editing || editing.readOnly || busy) return;
-    const at = parseTime(el.fAt.value);
+    const anchor = el.fAfter.value ? cueById(el.fAfter.value) : null;
+    if (el.fAfter.value && !anchor) return formError('The cue this should follow is gone. Pick another, or "At a song time".');
+    const offset = anchor ? parseShift(el.fAt.value) : null;
+    if (anchor && offset === null) return formError('Offset must be like +4, -1.5 or +0:12');
+    const at = anchor ? Math.max(0, anchor.at + offset) : parseTime(el.fAt.value);
+    const after = anchor ? { id: anchor.id, offset } : null;
     const duration = el.fDur.value.trim() === '' ? 0 : parseTime(el.fDur.value);
     const warn = el.fWarn.value.trim() === '' ? 0 : parseTime(el.fWarn.value);
     if (at === null) return formError('"At" must be a time like 1:23.5 or 83.5');
@@ -512,7 +587,7 @@ export function initDrawer(ctx) {
     if (!target) return formError('Pick a song');
     const visibility = el.fVis.value;
     const dept = el.fDept.value.trim();
-    const data = buildCueData({ target, at, duration, warn, label: el.fLabel.value, dept, note: el.fNote.value });
+    const data = buildCueData({ target, at, duration, warn, label: el.fLabel.value, dept, note: el.fNote.value, after });
     busy = true;
     el.fSave.disabled = true;
     const res = await ctx.items.upsert({ id: editing.id ?? undefined, visibility, data });
@@ -530,11 +605,22 @@ export function initDrawer(ctx) {
   // a show is worse than an extra tap.
   el.fDelete.onclick = async () => {
     if (!editing?.id) return;
+    const followers = ctx.getAllCues().filter((c) => c.after?.id === editing.id);
     if (Date.now() > deleteArmedUntil) {
       deleteArmedUntil = Date.now() + 3000;
-      el.fDelete.textContent = 'Tap again to delete';
+      el.fDelete.textContent = followers.length
+        ? `Tap again — ${followers.length} cue${followers.length > 1 ? 's' : ''} follow${followers.length > 1 ? '' : 's'} it`
+        : 'Tap again to delete';
       setTimeout(() => { if (Date.now() > deleteArmedUntil) el.fDelete.textContent = 'Delete'; }, 3100);
       return;
+    }
+    // Cues that follow this one stay where they are now: pin them to their
+    // current song time before the anchor goes, so nothing jumps.
+    for (const f of followers) {
+      const raw = ctx.items.items.get(f.id);
+      if (!raw || !canEdit(f)) continue;
+      const { after: _drop, ...data } = raw.data;
+      await ctx.items.upsert({ id: f.id, visibility: raw.visibility, data: { ...data, at: f.at } });
     }
     const res = await ctx.items.remove(editing.id);
     if (!res.ok) return formError(res.error);

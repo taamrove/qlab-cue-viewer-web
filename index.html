@@ -164,12 +164,17 @@
             <span id="form-ro" class="ro-badge" hidden>read only</span>
           </div>
           <label class="field"><span>Label</span><input id="f-label" required maxlength="80"></label>
+          <label class="field"><span>Timing</span>
+            <select id="f-after" title="Fire at a fixed song time, or a set time after (or before) another custom cue — it then moves when that cue moves">
+              <option value="">At a song time</option>
+            </select>
+          </label>
           <div class="field-row thirds">
-            <label class="field"><span>At</span><input id="f-at" inputmode="decimal" required placeholder="1:23.5"></label>
+            <label class="field"><span id="f-at-label">At</span><input id="f-at" inputmode="decimal" required placeholder="1:23.5"></label>
             <label class="field"><span>Length</span><input id="f-dur" inputmode="decimal" value="0" placeholder="0"></label>
             <label class="field"><span>Warn</span><input id="f-warn" inputmode="decimal" value="10" placeholder="10"></label>
           </div>
-          <p class="hint field-hint">Times as m:ss.s or seconds. Length 0 = a flag; Warn = seconds of heads-up before.</p>
+          <p id="f-time-hint" class="hint field-hint"></p>
           <div class="field-row">
             <label class="field"><span>Dept</span><input id="f-dept" list="dept-list" maxlength="24" placeholder="e.g. SFX"></label>
             <label class="field"><span>Visible to</span>

@@ -1776,3 +1776,7 @@ body.playhead-on .playhead {
 
   .demo-help > :not(#demo-reset) { display: none; }
 }
+
+/* Chained cue marker in the drawer list: "↳ +4.0" after the label. */
+.cue-row-chain { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.cue-row-chain.broken { color: var(--warn, #e0a030); }

@@ -205,3 +205,44 @@ test('timeline clock = child pre-wait + child time, ignoring finished children',
   assert.equal(timelineTime([kids[1], nested], 'tl'), 17);
   assert.equal(timelineTime([nested], 'tl'), 3);
 });
+
+import { resolveChains, chainDescendants, normalizeCue as nc, buildCueData as bcd } from '../src/customCues.js';
+
+const mk = (id, at, extra = {}, vis = 'shared') => nc({
+  id, visibility: vis,
+  data: { ...bcd({ target: { cueId: 'song', cueName: 'Song' }, at, label: id }), ...extra },
+});
+
+test('chained cues follow their anchor, through chains of chains', () => {
+  const cues = resolveChains([
+    mk('spot', 9),
+    mk('confetti', 0, { after: { id: 'spot', offset: 4 } }),
+    mk('pyro', 0, { after: { id: 'confetti', offset: -1.5 } }),
+  ]);
+  const at = Object.fromEntries(cues.map((c) => [c.id, c.at]));
+  assert.deepEqual(at, { spot: 9, confetti: 13, pyro: 11.5 });
+  assert.equal(cues[1].chain.ok, true);
+  assert.equal(cues[1].chain.label, 'spot');
+  // Move the anchor: dependents move with it.
+  const moved = resolveChains([mk('spot', 11), mk('confetti', 13, { after: { id: 'spot', offset: 4 } })]);
+  assert.equal(moved[1].at, 15);
+});
+
+test('broken chains fall back to the stored time', () => {
+  const gone = resolveChains([mk('confetti', 13, { after: { id: 'deleted', offset: 4 } })]);
+  assert.equal(gone[0].at, 13);
+  assert.equal(gone[0].chain.ok, false);
+  // A shared cue can't rest on a private one (others can't see it).
+  const priv = resolveChains([mk('spot', 9, {}, 'private'), mk('confetti', 20, { after: { id: 'spot', offset: 4 } })]);
+  assert.equal(priv[1].at, 20);
+  // Loops don't hang and don't throw.
+  const loop = resolveChains([mk('a', 1, { after: { id: 'b', offset: 1 } }), mk('b', 5, { after: { id: 'a', offset: 1 } })]);
+  assert.ok(loop.every((c) => Number.isFinite(c.at)));
+  // Never before the song starts.
+  assert.equal(resolveChains([mk('s', 1), mk('t', 9, { after: { id: 's', offset: -5 } })])[1].at, 0);
+});
+
+test('chainDescendants finds everything downstream', () => {
+  const cues = [mk('a', 1), mk('b', 0, { after: { id: 'a', offset: 1 } }), mk('c', 0, { after: { id: 'b', offset: 1 } }), mk('d', 3)];
+  assert.deepEqual([...chainDescendants(cues, 'a')].sort(), ['b', 'c']);
+});

@@ -99,6 +99,10 @@ export function normalizeCue(item) {
     ...anchor,
     target: targetKeyOf(anchor),
     at,
+    // Chained: fires `offset` s after another custom cue (negative = before).
+    // `at` is then only the fallback (the time it resolved to when saved);
+    // resolveChains() works out the live time from the anchor cue.
+    after: normalizeAfter(d.after),
     duration: num(d.duration, 0),
     warn: num(d.warn, DEFAULT_WARN_S),
     label: typeof d.label === 'string' && d.label.trim() ? d.label.trim() : 'Cue',
@@ -106,6 +110,62 @@ export function normalizeCue(item) {
     note: typeof d.note === 'string' ? d.note : '',
     updatedAt: item.updatedAt ?? 0,
   };
+}
+
+function normalizeAfter(a) {
+  if (!a || typeof a.id !== 'string' || !a.id) return null;
+  const offset = Number(a.offset);
+  return { id: a.id, offset: Number.isFinite(offset) ? offset : 0 };
+}
+
+const MAX_CHAIN_DEPTH = 32;
+
+// Live time of chained cues: anchor's time + offset, following chains of
+// chains. A link only counts if the anchor exists for this viewer, is on the
+// same song, isn't part of a loop, and — for a shared cue — is itself shared
+// (other people can't see your private cues, so a shared cue resting on one
+// would sit somewhere else on their screens). Otherwise the cue stays at its
+// stored time and is marked broken. Mutates and returns `cues`.
+export function resolveChains(cues) {
+  const byId = new Map(cues.map((c) => [c.id, c]));
+  const done = new Map();            // id → resolved at
+  const resolve = (c, path) => {
+    if (done.has(c.id)) return done.get(c.id);
+    let at = c.at;
+    if (c.after) {
+      const a = byId.get(c.after.id);
+      const ok = a && a.id !== c.id && a.target === c.target && !path.has(a.id)
+        && path.size < MAX_CHAIN_DEPTH && !(c.visibility === 'shared' && a.visibility !== 'shared');
+      if (ok) {
+        path.add(c.id);
+        at = Math.max(0, resolve(a, path) + c.after.offset);
+        path.delete(c.id);
+        c.chain = { ...c.after, label: a.label, ok: true };
+      } else {
+        c.chain = { ...c.after, label: a?.label ?? null, ok: false };
+      }
+    }
+    c.storedAt = c.at;
+    c.at = Math.round(at * 100) / 100;
+    done.set(c.id, c.at);
+    return c.at;
+  };
+  for (const c of cues) resolve(c, new Set());
+  return cues;
+}
+
+// Cues that (directly or further down a chain) follow `id`: can't be picked
+// as its anchor, or the chain would loop.
+export function chainDescendants(cues, id) {
+  const out = new Set();
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const c of cues) {
+      if (c.after && (c.after.id === id || out.has(c.after.id)) && !out.has(c.id)) { out.add(c.id); grew = true; }
+    }
+  }
+  return out;
 }
 
 // `target` is what the cue is tied to: { cueId, cueName } for an item, or
@@ -117,9 +177,10 @@ export function buildAnchor(target) {
     : { groupPath: [...target.groupPath] };
 }
 
-export function buildCueData({ target, at, duration = 0, warn = DEFAULT_WARN_S, label, dept = '', note = '' }) {
+export function buildCueData({ target, at, duration = 0, warn = DEFAULT_WARN_S, label, dept = '', note = '', after = null }) {
   return {
     kind: 'cue',
+    ...(after?.id ? { after: { id: after.id, offset: Math.round(after.offset * 100) / 100 } } : {}),
     anchor: buildAnchor(target),
     at: Math.round(at * 100) / 100,
     duration: Math.round(Math.max(0, duration) * 100) / 100,

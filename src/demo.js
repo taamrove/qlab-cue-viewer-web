@@ -17,7 +17,7 @@ export const DEMO_CHANNEL = 'demo';
 export const DEMO_EDITOR_PASSWORD = 'demo';
 const SHOW = 'DEMO SHOW';
 const GAP_S = 4;                     // silence between songs, like a stage changeover
-const ITEMS_KEY = 'qlab-demo.items.v3';   // v3: cues tied to timeline groups, plus to-dos
+const ITEMS_KEY = 'qlab-demo.items.v4';   // v4: + a chained cue (fires after another custom cue)
 
 // Realistic three-song set: timeline groups mixing audio/video beds, LX
 // state cues, fades and memos. [name, type, number, preWait, duration]
@@ -86,6 +86,8 @@ function seedItems() {
   return [
     cue('seed-1', 0, 9, 'Spot 1 pick up singer', 'LX'),
     cue('seed-2', 0, 28, 'Confetti cannons', 'SFX', { duration: 6, note: 'Both cannons, SL and SR' }),
+    // Chained: 2 s after the confetti — moves when the confetti cue moves.
+    cue('seed-2b', 0, 30, 'Blower fans on', 'SFX', { after: { id: 'seed-2', offset: 2 } }),
     cue('seed-3', 1, 6, 'Haze on low', 'SFX'),
     cue('seed-4', 1, 21, 'Lyric slide: verse 2', 'VID', { duration: 10 }),
     cue('seed-5', 2, 18, 'Pyro standby call', 'SM', { warn: 15 }),
