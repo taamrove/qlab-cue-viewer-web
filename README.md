@@ -49,7 +49,9 @@ Private cues are tied to a random **private key** stored in this browser. Copy i
 
 With the editor password unlocked, the **★** drawer starts with **Message to everyone**: type a short message (max 200 characters) and press Enter or **Send**. It appears live as a banner at the top of every viewer of the show, yours too, with the time it was sent. Anyone who opens the show later sees it as well.
 
-It stays until an editor presses **Clear for everyone**, or until someone presses **Dismiss**, which hides it on their device only. There is one message at a time: a new one replaces the old one, and shows again for people who dismissed the last. It is stored in the relay as a shared item of kind `message`, so the relay needs no changes.
+Readers press **Got it**, which tells the relay and then hides the banner on their device. If it can't be sent, the banner stays and says so. Editors see how many have answered, on the banner and in the drawer: *Got it: 4 of 6 screens*. It is a count only, no names, and readers don't see it. The total is the screens open now plus any that answered and left. The device it was sent from isn't counted, and has a plain **Dismiss** instead. A screen is a browser's private key, so two tabs, or two devices sharing a key, are one.
+
+The message stays up until an editor presses **Clear for everyone**. There is one at a time: a new one replaces the old one, shows again for everyone and starts the count from zero. It is stored in the relay as a shared item of kind `message`, with receipts (see the relay-server README). With an older relay it still works, without the count.
 
 ### Filters
 

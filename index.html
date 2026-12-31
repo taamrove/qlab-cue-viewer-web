@@ -40,9 +40,13 @@
          starts below it. The live region is never display:none (it's just
          empty), or screen readers would miss the first message. -->
     <div id="message" class="message">
-      <div id="message-live" class="message-live" role="status" aria-live="polite"></div>
-      <button id="message-dismiss" class="message-dismiss" type="button" hidden
-              title="Hide on this device" aria-label="Dismiss message on this device">Dismiss</button>
+      <div class="message-body">
+        <div id="message-live" class="message-live" role="status" aria-live="polite"></div>
+        <!-- Outside the live region, so it isn't read out on every change -->
+        <div id="message-count" class="message-count"></div>
+        <div id="message-error" class="message-count" role="alert"></div>
+      </div>
+      <button id="message-ok" class="message-ok" type="button" hidden>Got it</button>
     </div>
 
     <!-- ─── Timeline (the existing viewer) ───────────────────────────── -->
@@ -124,7 +128,7 @@
           </form>
           <div id="msg-error" class="connect-error" role="alert" hidden></div>
           <div id="msg-now" class="key-row msg-now" hidden>
-            <span id="msg-now-text" class="hint"></span>
+            <div class="hint"><span id="msg-now-text"></span><div id="msg-now-count" class="msg-now-count"></div></div>
             <button id="msg-clear" class="ghost-btn" type="button">Clear for everyone</button>
           </div>
         </section>

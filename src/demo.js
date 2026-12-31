@@ -255,6 +255,7 @@ function viewOf(item, viewer) {
     id: item.id, visibility: item.visibility,
     mine: item.visibility === 'private' && item.owner === viewer.owner,
     data: item.data, createdAt: item.createdAt, updatedAt: item.updatedAt,
+    ...(item.seen ? { sentByMe: item.sender === viewer.owner } : {}),
   };
 }
 const canSee = (item, v) => item.visibility === 'shared' || (!!v.owner && item.owner === v.owner);
@@ -304,6 +305,7 @@ export class DemoSocket extends EventTarget {
       v.hello = true;
       const list = [...this.items.values()].filter((i) => canSee(i, v)).map((i) => viewOf(i, v));
       this.reply({ op: 'sync', items: list, canEditShared: v.editor, hasOwner: !!v.owner });
+      this.sendCounts();
       return;
     }
     const req = msg.req;
@@ -322,11 +324,13 @@ export class DemoSocket extends EventTarget {
         visibility: it.visibility,
         owner: it.visibility === 'private' ? v.owner : null,
         data: it.data, createdAt: prev?.createdAt ?? now, updatedAt: now,
+        ...(it.visibility === 'shared' && it.receipts === true ? { seen: [], sender: v.owner } : {}),
       };
       this.items.set(item.id, item);
       saveItems(this.items);
       this.reply({ op: 'ack', req, ok: true, id: item.id });
       this.reply({ op: 'put', item: viewOf(item, v) });
+      this.sendCounts();
       return;
     }
     if (msg.op === 'delete') {
@@ -338,6 +342,29 @@ export class DemoSocket extends EventTarget {
       saveItems(this.items);
       this.reply({ op: 'ack', req, ok: true, id: msg.id });
       this.reply({ op: 'remove', id: msg.id });
+      return;
+    }
+    if (msg.op === 'seen') {
+      const item = this.items.get(msg.id);
+      const err = !item || !canSee(item, v) ? 'no such item'
+        : !item.seen ? 'item has no receipts'
+        : item.updatedAt !== msg.updatedAt ? 'item has changed'
+        : !v.owner ? 'receipts require an owner key' : null;
+      if (err) return this.reply({ op: 'ack', req, ok: false, error: err });
+      if (v.owner !== item.sender && !item.seen.includes(v.owner)) { item.seen.push(v.owner); saveItems(this.items); }
+      this.reply({ op: 'ack', req, ok: true, id: item.id });
+      this.sendCounts();
+    }
+  }
+  // Receipt counts, editors only. This browser is the only screen there is.
+  sendCounts() {
+    const { owner, editor } = this.viewer;
+    if (!editor) return;
+    for (const item of this.items.values()) {
+      if (!item.seen) continue;
+      const all = new Set([...item.seen, owner]);
+      all.delete(item.sender);
+      this.reply({ op: 'seen', id: item.id, updatedAt: item.updatedAt, count: item.seen.length, total: all.size });
     }
   }
 

@@ -9,7 +9,7 @@
 
 import {
   buildCueData, buildPrecueData, chainDescendants, deptsOf, fmtPrecise, NO_DEPT, parseTime, parseShift,
-  allMessages, buildMessageData,
+  allMessages, buildMessageData, receiptText,
 } from './customCues.js';
 
 // Signed offset for chained cues, in the same m:ss.s style as times.
@@ -36,7 +36,7 @@ export function initDrawer(ctx) {
     fDelete: $('f-delete'), fCancel: $('f-cancel'), fSave: $('f-save'),
     deptList: $('dept-list'),
     msgBlock: $('msg-block'), msgForm: $('msg-form'), msgInput: $('msg-input'), msgError: $('msg-error'),
-    msgNow: $('msg-now'), msgNowText: $('msg-now-text'), msgClear: $('msg-clear'),
+    msgNow: $('msg-now'), msgNowText: $('msg-now-text'), msgNowCount: $('msg-now-count'), msgClear: $('msg-clear'),
     todoList: $('todo-list'), todoForm: $('todo-form'), todoInput: $('todo-input'), todoVis: $('todo-vis'),
     todoError: $('todo-error'),
     relink: $('relink'), relinkWhy: $('relink-why'), relinkForm: $('relink-form'), relinkTo: $('relink-to'),
@@ -311,6 +311,7 @@ export function initDrawer(ctx) {
     el.msgNow.hidden = !m;
     const now = m ? `Showing: “${m.text}”` : '';
     if (el.msgNowText.textContent !== now) el.msgNowText.textContent = now;
+    el.msgNowCount.textContent = receiptText(ctx.items.seen.get(m?.id), m);
   }
   // Stays up until the next try: a message that didn't go out matters.
   function messageError(msg) {
@@ -325,7 +326,7 @@ export function initDrawer(ctx) {
     if (!data.text || sending) return;
     sending = true;
     messageError('');
-    const res = await ctx.items.upsert({ id: messages().at(-1)?.id, visibility: 'shared', data });
+    const res = await ctx.items.upsert({ id: messages().at(-1)?.id, visibility: 'shared', receipts: true, data });
     sending = false;
     if (!res.ok) return messageError(`Couldn't send: ${res.error}`);
     if (el.msgInput.value === typed) el.msgInput.value = '';

@@ -6,7 +6,7 @@ import {
   SongClock, normalizeCue, normalizePrecue, resolveChains, passesFilter, cueState, cueEnd, normalizeFilters,
   pathKey, itemTime, flattenWorkspace, SONG_TYPES, MAX_EXTRAPOLATE_S,
   buildAnchor, rankRelinkCandidates, isSongUnit, allIds, timelineTime, GROUP_MODE, GROUP_MODE_LABEL,
-  messageToShow,
+  messageToShow, receiptText,
 } from './customCues.js';
 import { ItemsClient } from './itemsClient.js';
 import { CustomLane } from './customLanes.js';
@@ -1306,15 +1306,39 @@ function tickCustom() {
 }
 
 // ─── Editor message banner ───────────────────────────────────────────────────
-// Stays until the editor clears it or it's dismissed on this device.
+// Stays until the editor clears it or it's answered on this device: "Got it"
+// tells the relay, and editors see how many screens have. The device it was
+// sent from has nothing to answer, so there it's a plain "Dismiss".
 
-let shownMessageAt = null;
+let shownMessage = null;
 let dismissedMessageAt = null;
+let answering = false;
+// Refusals that leave nothing to answer: cleared meanwhile, sent without
+// receipts, or a relay from before receipts.
+const NOTHING_TO_ANSWER = ['no such item', 'item has no receipts', 'unknown op'];
 function setupMessage() {
   const key = `qlab-viewer.dismissedMessage.${currentChannel}`;
   try { dismissedMessageAt = Number(localStorage.getItem(key)); } catch { /* storage blocked */ }
-  document.getElementById('message-dismiss').onclick = () => {
-    dismissedMessageAt = shownMessageAt;
+  const button = document.getElementById('message-ok');
+  const error = document.getElementById('message-error');
+  button.onclick = async () => {
+    const m = shownMessage;
+    if (!m || answering) return;
+    error.textContent = '';
+    if (!m.sentByMe) {
+      answering = true;
+      button.setAttribute('aria-busy', 'true');
+      const res = await items.confirmSeen(m.id, m.sentAt);
+      answering = false;
+      button.removeAttribute('aria-busy');
+      if (!res.ok && !NOTHING_TO_ANSWER.includes(res.error)) {
+        // "item has changed": a new message is on its way, answer that one.
+        if (res.error !== 'item has changed' && shownMessage?.sentAt === m.sentAt) error.textContent = 'Not sent. Try again.';
+        render();
+        return;
+      }
+    }
+    dismissedMessageAt = m.sentAt;
     try { localStorage.setItem(key, String(dismissedMessageAt)); } catch { /* until reload */ }
     renderMessage();
     render();
@@ -1327,11 +1351,15 @@ function setupMessage() {
 }
 function renderMessage() {
   const m = messageToShow(items.items, dismissedMessageAt);
-  const at = m?.sentAt ?? null;
-  if (at === shownMessageAt) return;      // don't re-announce on every cue edit
-  shownMessageAt = at;
+  const same = m?.sentAt === shownMessage?.sentAt;
+  shownMessage = m;
+  document.getElementById('message-count').textContent = receiptText(items.seen.get(m?.id), m);
+  const button = document.getElementById('message-ok');
+  button.textContent = m?.sentByMe ? 'Dismiss' : 'Got it';
+  if (same) return;      // don't re-announce on every cue edit
   document.getElementById('message').classList.toggle('on', !!m);
-  document.getElementById('message-dismiss').hidden = !m;
+  document.getElementById('message-error').textContent = '';
+  button.hidden = !m;
   const live = document.getElementById('message-live');
   if (!m) { live.replaceChildren(); return; }
   const text = document.createElement('span');
@@ -1340,7 +1368,7 @@ function renderMessage() {
   const time = document.createElement('span');
   time.className = 'message-time';
   // With the weekday: a message nobody cleared may be from last night's show.
-  time.textContent = `Sent ${new Date(at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
+  time.textContent = `Sent ${new Date(m.sentAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
   live.replaceChildren(text, ' ', time);
 }
 

@@ -238,7 +238,7 @@ export function buildMessageData(text) {
 function normalizeMessage(item) {
   if (item?.visibility !== 'shared' || item.data?.kind !== 'message' || typeof item.data.text !== 'string') return null;
   const { text } = buildMessageData(item.data.text);
-  return text ? { id: item.id, text, sentAt: item.updatedAt } : null;
+  return text ? { id: item.id, text, sentAt: item.updatedAt, sentByMe: item.sentByMe === true } : null;
 }
 
 // Every message, oldest first: the last one is current. Two editors sending
@@ -251,6 +251,13 @@ export function allMessages(items) {
 export function messageToShow(items, dismissedAt) {
   const m = allMessages(items).at(-1);
   return m && m.sentAt !== dismissedAt ? m : null;
+}
+
+// How many screens answered "Got it", for editors. `seen` is the relay's
+// latest count; '' until there's one for this very message.
+export function receiptText(seen, m) {
+  if (!m || seen?.updatedAt !== m.sentAt) return '';
+  return seen.total ? `Got it: ${seen.count} of ${seen.total} screen${seen.total === 1 ? '' : 's'}` : 'No other screens open';
 }
 
 // An item's own time from its QLab counters: seconds into its action, or

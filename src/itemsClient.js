@@ -38,6 +38,7 @@ export class ItemsClient {
   constructor({ onChange } = {}) {
     this.onChange = onChange ?? (() => {});
     this.items = new Map();       // id → item view from relay
+    this.seen = new Map();        // id → { updatedAt, count, total }, editors only
     this.canEditShared = false;
     this.synced = false;
     this.ws = null;
@@ -102,6 +103,8 @@ export class ItemsClient {
 
   upsert(item) { return this.request('upsert', { item }); }
   remove(id)   { return this.request('delete', { id }); }
+  // Confirm having seen this version of an item sent with `receipts: true`.
+  confirmSeen(id, updatedAt) { return this.request('seen', { id, updatedAt }); }
 
   // Returns true if the message belonged to the item protocol.
   handle(msg) {
@@ -109,6 +112,7 @@ export class ItemsClient {
     switch (msg.op) {
       case 'sync':
         this.items = new Map((msg.items ?? []).map((i) => [i.id, i]));
+        this.seen.clear();
         this.canEditShared = !!msg.canEditShared;
         this.synced = true;
         this._onSync?.(this.canEditShared);
@@ -121,6 +125,10 @@ export class ItemsClient {
         break;
       case 'remove':
         if (this.items.delete(msg.id)) this.onChange();
+        break;
+      case 'seen':
+        this.seen.set(msg.id, msg);
+        this.onChange();
         break;
       case 'ack': {
         const p = this.pending.get(msg.req);

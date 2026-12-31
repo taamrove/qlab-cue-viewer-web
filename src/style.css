@@ -1787,9 +1787,8 @@ body.playhead-on .playhead {
  * than covering it. No height at all while there's no message. */
 .message { flex-shrink: 0; display: flex; align-items: center; gap: 0.75rem; }
 .message.on { padding: 0.6rem 1.5rem; background: var(--warn); color: var(--bg); }
+.message-body { flex: 1; min-width: 0; }
 .message-live {
-  flex: 1;
-  min-width: 0;
   max-height: 30vh;
   overflow-y: auto;
   overflow-wrap: anywhere;
@@ -1798,7 +1797,8 @@ body.playhead-on .playhead {
 }
 .message-text { font-weight: 700; margin-right: 0.4rem; }
 .message-time { font-size: 0.8rem; white-space: nowrap; }
-.message-dismiss {
+.message-count { font-size: 0.8rem; font-weight: 600; line-height: 1.35; }
+.message-ok {
   flex-shrink: 0;
   min-height: 36px;
   padding: 0 0.8rem;
@@ -1810,7 +1810,8 @@ body.playhead-on .playhead {
   font-size: 0.85rem;
   cursor: pointer;
 }
-.message-dismiss:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
+.message-ok[aria-busy="true"] { opacity: 0.6; }
+.message-ok:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
 @media (max-width: 700px) {
   .message.on { padding: 0.5rem 0.75rem; }
 }
@@ -1824,3 +1825,4 @@ body.playhead-on .playhead {
   border-bottom: 1px solid var(--line);
 }
 .msg-now .hint { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.msg-now-count { color: var(--fg); }

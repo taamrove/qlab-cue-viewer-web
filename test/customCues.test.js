@@ -5,7 +5,7 @@ import {
   passesFilter, normalizeFilters, deptsOf, cueState, SongClock, NOW_HOLD_S,
   normalizePrecue, buildPrecueData, itemTime, flattenWorkspace,
   nameTokens, nameSimilarity, rankRelinkCandidates, parseShift,
-  allMessages, buildMessageData, messageToShow,
+  allMessages, buildMessageData, messageToShow, receiptText,
 } from '../src/customCues.js';
 
 const item = (data, extra = {}) => ({ id: 'c1', visibility: 'shared', mine: false, data, ...extra });
@@ -253,7 +253,7 @@ test('editor message: newest shared one shows until dismissed', () => {
     ({ id, visibility: 'shared', createdAt: 1, updatedAt, data: buildMessageData(text), ...extra });
   const items = (...list) => new Map(list.map((i) => [i.id, i]));
   assert.equal(messageToShow(items(), null), null);
-  assert.deepEqual(messageToShow(items(msg('a', '  Hold  ', 100)), 0), { id: 'a', text: 'Hold', sentAt: 100 });
+  assert.deepEqual(messageToShow(items(msg('a', '  Hold  ', 100)), 0), { id: 'a', text: 'Hold', sentAt: 100, sentByMe: false });
   assert.equal(messageToShow(items(msg('a', 'Hold', 100)), 100), null);
   assert.equal(messageToShow(items(msg('a', 'Hold', 200)), 100).sentAt, 200);          // same text, sent again
   // Two at once: newest wins whatever the order, and dismissing it doesn't bring up the older one.
@@ -269,4 +269,14 @@ test('editor message: newest shared one shows until dismissed', () => {
   // Never mistaken for a cue or a to-do.
   assert.equal(normalizeCue(msg('a', 'Hold', 100)), null);
   assert.equal(normalizePrecue(msg('a', 'Hold', 100)), null);
+});
+
+test('receipt count: only for the message it belongs to', () => {
+  const m = { id: 'a', text: 'Hold', sentAt: 100 };
+  assert.equal(receiptText({ updatedAt: 100, count: 4, total: 6 }, m), 'Got it: 4 of 6 screens');
+  assert.equal(receiptText({ updatedAt: 100, count: 0, total: 1 }, m), 'Got it: 0 of 1 screen');
+  assert.equal(receiptText({ updatedAt: 100, count: 0, total: 0 }, m), 'No other screens open');
+  assert.equal(receiptText({ updatedAt: 90, count: 4, total: 6 }, m), '');     // the previous message's
+  assert.equal(receiptText(undefined, m), '');                                 // older relay, or a reader
+  assert.equal(receiptText(undefined, undefined), '');
 });
