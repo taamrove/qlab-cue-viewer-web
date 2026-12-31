@@ -5,6 +5,7 @@ import {
   passesFilter, normalizeFilters, deptsOf, cueState, SongClock, NOW_HOLD_S,
   normalizePrecue, buildPrecueData, itemTime, flattenWorkspace,
   nameTokens, nameSimilarity, rankRelinkCandidates, parseShift,
+  allMessages, buildMessageData, messageToShow,
 } from '../src/customCues.js';
 
 const item = (data, extra = {}) => ({ id: 'c1', visibility: 'shared', mine: false, data, ...extra });
@@ -245,4 +246,27 @@ test('broken chains fall back to the stored time', () => {
 test('chainDescendants finds everything downstream', () => {
   const cues = [mk('a', 1), mk('b', 0, { after: { id: 'a', offset: 1 } }), mk('c', 0, { after: { id: 'b', offset: 1 } }), mk('d', 3)];
   assert.deepEqual([...chainDescendants(cues, 'a')].sort(), ['b', 'c']);
+});
+
+test('editor message: newest shared one shows until dismissed', () => {
+  const msg = (id, text, updatedAt, extra = {}) =>
+    ({ id, visibility: 'shared', createdAt: 1, updatedAt, data: buildMessageData(text), ...extra });
+  const items = (...list) => new Map(list.map((i) => [i.id, i]));
+  assert.equal(messageToShow(items(), null), null);
+  assert.deepEqual(messageToShow(items(msg('a', '  Hold  ', 100)), 0), { id: 'a', text: 'Hold', sentAt: 100 });
+  assert.equal(messageToShow(items(msg('a', 'Hold', 100)), 100), null);
+  assert.equal(messageToShow(items(msg('a', 'Hold', 200)), 100).sentAt, 200);          // same text, sent again
+  // Two at once: newest wins whatever the order, and dismissing it doesn't bring up the older one.
+  const two = items(msg('b', 'New', 200), msg('a', 'Old', 100), { ...item(cueData()), updatedAt: 999 });
+  assert.equal(messageToShow(two, 0).text, 'New');
+  assert.equal(messageToShow(two, 200), null);
+  assert.deepEqual(allMessages(two).map((m) => m.id), ['a', 'b']);
+  // Private ones never count, even when newer; nor do empty or malformed ones.
+  const fake = msg('editor-message', 'Fake', 300, { visibility: 'private' });
+  assert.equal(messageToShow(items(msg('a', 'Hold', 100), fake), 0).text, 'Hold');
+  assert.equal(messageToShow(items(fake, msg('c', '   ', 400), msg('d', '', 500, { data: { kind: 'message', text: { a: 1 } } })), 0), null);
+  assert.equal(buildMessageData('x'.repeat(500)).text.length, 200);
+  // Never mistaken for a cue or a to-do.
+  assert.equal(normalizeCue(msg('a', 'Hold', 100)), null);
+  assert.equal(normalizePrecue(msg('a', 'Hold', 100)), null);
 });

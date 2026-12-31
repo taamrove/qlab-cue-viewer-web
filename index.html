@@ -36,6 +36,15 @@
       </div>
     </main>
 
+    <!-- Message from the editor. In normal flow above everything, and the drawer
+         starts below it. The live region is never display:none (it's just
+         empty), or screen readers would miss the first message. -->
+    <div id="message" class="message">
+      <div id="message-live" class="message-live" role="status" aria-live="polite"></div>
+      <button id="message-dismiss" class="message-dismiss" type="button" hidden
+              title="Hide on this device" aria-label="Dismiss message on this device">Dismiss</button>
+    </div>
+
     <!-- ─── Timeline (the existing viewer) ───────────────────────────── -->
     <header id="topbar" class="topbar" hidden>
       <button id="back-btn" class="back-btn" title="Switch session" aria-label="Switch session">◀</button>
@@ -103,6 +112,23 @@
 
       <!-- Cues panel -->
       <section id="panel-cues" class="drawer-body">
+        <!-- Message to every viewer of the show; editors only -->
+        <section id="msg-block" class="msg-block" hidden aria-labelledby="msg-title">
+          <div class="section-head">
+            <span id="msg-title">Message to everyone</span>
+            <span class="hint-inline">shown on every screen</span>
+          </div>
+          <form id="msg-form" class="todo-form" autocomplete="off">
+            <input id="msg-input" maxlength="200" placeholder="e.g. Hold, 5 minutes" aria-labelledby="msg-title">
+            <button class="ghost-btn" type="submit">Send</button>
+          </form>
+          <div id="msg-error" class="connect-error" role="alert" hidden></div>
+          <div id="msg-now" class="key-row msg-now" hidden>
+            <span id="msg-now-text" class="hint"></span>
+            <button id="msg-clear" class="ghost-btn" type="button">Clear for everyone</button>
+          </div>
+        </section>
+
         <div class="field">
           <label for="song-select">Song</label>
           <div class="song-nav">

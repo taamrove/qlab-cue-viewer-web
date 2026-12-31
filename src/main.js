@@ -6,6 +6,7 @@ import {
   SongClock, normalizeCue, normalizePrecue, resolveChains, passesFilter, cueState, cueEnd, normalizeFilters,
   pathKey, itemTime, flattenWorkspace, SONG_TYPES, MAX_EXTRAPOLATE_S,
   buildAnchor, rankRelinkCandidates, isSongUnit, allIds, timelineTime, GROUP_MODE, GROUP_MODE_LABEL,
+  messageToShow,
 } from './customCues.js';
 import { ItemsClient } from './itemsClient.js';
 import { CustomLane } from './customLanes.js';
@@ -265,6 +266,7 @@ let filters = normalizeFilters(null);
 let drawer = null;
 const items = new ItemsClient({
   onChange: () => {
+    renderMessage();         // first: it changes the timeline's height
     render();
     renderWorkspace();
     drawer?.refresh();
@@ -603,6 +605,7 @@ function startTimelineMode(channel) {
   currentChannel = channel;
   loadFilters();
   updateFilterBadge();
+  setupMessage();
   drawer = initDrawer({
     items,
     getTargets,
@@ -1300,6 +1303,45 @@ function tickCustom() {
     }
   }
   drawer?.tick();
+}
+
+// ─── Editor message banner ───────────────────────────────────────────────────
+// Stays until the editor clears it or it's dismissed on this device.
+
+let shownMessageAt = null;
+let dismissedMessageAt = null;
+function setupMessage() {
+  const key = `qlab-viewer.dismissedMessage.${currentChannel}`;
+  try { dismissedMessageAt = Number(localStorage.getItem(key)); } catch { /* storage blocked */ }
+  document.getElementById('message-dismiss').onclick = () => {
+    dismissedMessageAt = shownMessageAt;
+    try { localStorage.setItem(key, String(dismissedMessageAt)); } catch { /* until reload */ }
+    renderMessage();
+    render();
+  };
+  // The drawer is fixed to the window, so tell it where the banner ends.
+  const bar = document.getElementById('message');
+  new ResizeObserver(() => {
+    document.body.style.setProperty('--message-bottom', `${bar.offsetHeight ? bar.getBoundingClientRect().bottom : 0}px`);
+  }).observe(bar);
+}
+function renderMessage() {
+  const m = messageToShow(items.items, dismissedMessageAt);
+  const at = m?.sentAt ?? null;
+  if (at === shownMessageAt) return;      // don't re-announce on every cue edit
+  shownMessageAt = at;
+  document.getElementById('message').classList.toggle('on', !!m);
+  document.getElementById('message-dismiss').hidden = !m;
+  const live = document.getElementById('message-live');
+  if (!m) { live.replaceChildren(); return; }
+  const text = document.createElement('span');
+  text.className = 'message-text';
+  text.textContent = m.text;
+  const time = document.createElement('span');
+  time.className = 'message-time';
+  // With the weekday: a message nobody cleared may be from last night's show.
+  time.textContent = `Sent ${new Date(at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
+  live.replaceChildren(text, ' ', time);
 }
 
 // ─── Standby card: to-dos for the song that's next up ────────────────────────

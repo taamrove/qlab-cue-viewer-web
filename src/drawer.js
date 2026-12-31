@@ -9,6 +9,7 @@
 
 import {
   buildCueData, buildPrecueData, chainDescendants, deptsOf, fmtPrecise, NO_DEPT, parseTime, parseShift,
+  allMessages, buildMessageData,
 } from './customCues.js';
 
 // Signed offset for chained cues, in the same m:ss.s style as times.
@@ -34,6 +35,8 @@ export function initDrawer(ctx) {
     fAfter: $('f-after'), fAtLabel: $('f-at-label'), fTimeHint: $('f-time-hint'),
     fDelete: $('f-delete'), fCancel: $('f-cancel'), fSave: $('f-save'),
     deptList: $('dept-list'),
+    msgBlock: $('msg-block'), msgForm: $('msg-form'), msgInput: $('msg-input'), msgError: $('msg-error'),
+    msgNow: $('msg-now'), msgNowText: $('msg-now-text'), msgClear: $('msg-clear'),
     todoList: $('todo-list'), todoForm: $('todo-form'), todoInput: $('todo-input'), todoVis: $('todo-vis'),
     todoError: $('todo-error'),
     relink: $('relink'), relinkWhy: $('relink-why'), relinkForm: $('relink-form'), relinkTo: $('relink-to'),
@@ -148,6 +151,7 @@ export function initDrawer(ctx) {
     const todos = ctx.getAllPrecues();
 
     if (!el.panelCues.hidden) {
+      renderMessage();
       fillSongOptions(el.songSelect, selectedKey ?? '', { follow: true });
       const key = selectedTargetKey();
       renderList(key ? all.filter((c) => c.target === key).sort((a, b) => a.at - b.at) : []);
@@ -295,6 +299,45 @@ export function initDrawer(ctx) {
     el.moveResult.hidden = false;
     clearTimeout(el.moveResult._t);
     el.moveResult._t = setTimeout(() => { el.moveResult.hidden = true; }, 8000);
+  };
+
+  // ─── message to everyone ──────────────────────────────────────────────────
+
+  const messages = () => allMessages(ctx.items.items);
+  // Shows what's up even if this editor dismissed the banner on this device.
+  function renderMessage() {
+    el.msgBlock.hidden = !ctx.items.canEditShared;
+    const m = messages().at(-1);
+    el.msgNow.hidden = !m;
+    const now = m ? `Showing: “${m.text}”` : '';
+    if (el.msgNowText.textContent !== now) el.msgNowText.textContent = now;
+  }
+  // Stays up until the next try: a message that didn't go out matters.
+  function messageError(msg) {
+    el.msgError.textContent = msg;
+    el.msgError.hidden = !msg;
+  }
+  let sending = false;
+  el.msgForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const typed = el.msgInput.value;
+    const data = buildMessageData(typed);
+    if (!data.text || sending) return;
+    sending = true;
+    messageError('');
+    const res = await ctx.items.upsert({ id: messages().at(-1)?.id, visibility: 'shared', data });
+    sending = false;
+    if (!res.ok) return messageError(`Couldn't send: ${res.error}`);
+    if (el.msgInput.value === typed) el.msgInput.value = '';
+  };
+  el.msgClear.onclick = async () => {
+    messageError('');
+    // Oldest first, so an older one never flashes up in between.
+    for (const m of messages()) {
+      const res = await ctx.items.remove(m.id);
+      // "no such item": another editor just cleared it.
+      if (!res.ok && res.error !== 'no such item') return messageError(`Couldn't clear: ${res.error}`);
+    }
   };
 
   // ─── pre-cue to-dos ───────────────────────────────────────────────────────

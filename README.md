@@ -45,6 +45,12 @@ Ticking a to-do off is saved for everyone. Shared to-dos need the editor passwor
 
 Private cues are tied to a random **private key** stored in this browser. Copy it under *Access* and paste it on another device (*Use another…*) to see the same private cues there. The relay only stores a hash of the key.
 
+### Message to everyone
+
+With the editor password unlocked, the **★** drawer starts with **Message to everyone**: type a short message (max 200 characters) and press Enter or **Send**. It appears live as a banner at the top of every viewer of the show, yours too, with the time it was sent. Anyone who opens the show later sees it as well.
+
+It stays until an editor presses **Clear for everyone**, or until someone presses **Dismiss**, which hides it on their device only. There is one message at a time: a new one replaces the old one, and shows again for people who dismissed the last. It is stored in the relay as a shared item of kind `message`, so the relay needs no changes.
+
 ### Filters
 
 The **⚲** button (Filter) changes only what *you* see on this device. You can toggle QLab cues, shared cues and your private cues, and hide whole departments. Filters are remembered per show code.

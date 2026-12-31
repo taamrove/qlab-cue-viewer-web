@@ -207,6 +207,7 @@ body {
 
 /* ─── top bar ─────────────────────────────────────────────────────────── */
 .topbar {
+  flex-shrink: 0;      /* a tall message or lane list must not squeeze it */
   display: flex;
   align-items: center;
   padding: 0.75rem 1.5rem;
@@ -1081,7 +1082,7 @@ body.playhead-on .playhead {
 /* ─── drawer ──────────────────────────────────────────────────────────── */
 .drawer {
   position: fixed;
-  top: 0;
+  top: var(--message-bottom, 0px);   /* below the editor's message, never over it */
   right: 0;
   bottom: 0;
   width: var(--drawer-w);
@@ -1780,3 +1781,46 @@ body.playhead-on .playhead {
 /* Chained cue marker in the drawer list: "↳ +4.0" after the label. */
 .cue-row-chain { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .cue-row-chain.broken { color: var(--warn, #e0a030); }
+
+/* ═══ Editor message ══════════════════════════════════════════════════════
+ * A strip in normal flow above the header: it pushes everything down rather
+ * than covering it. No height at all while there's no message. */
+.message { flex-shrink: 0; display: flex; align-items: center; gap: 0.75rem; }
+.message.on { padding: 0.6rem 1.5rem; background: var(--warn); color: var(--bg); }
+.message-live {
+  flex: 1;
+  min-width: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+.message-text { font-weight: 700; margin-right: 0.4rem; }
+.message-time { font-size: 0.8rem; white-space: nowrap; }
+.message-dismiss {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 0.8rem;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.message-dismiss:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .message.on { padding: 0.5rem 0.75rem; }
+}
+
+/* Drawer: write / clear the message */
+.msg-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+.msg-now .hint { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }

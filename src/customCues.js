@@ -1,7 +1,7 @@
 // Custom cues — pure logic (no DOM, no network) so it can be unit-tested
 // with `node --test` and reused by the renderer and the editor.
 //
-// Two kinds of relay "item" live here.
+// Three kinds of relay "item" live here.
 //
 // A timed custom cue:
 //   {
@@ -17,6 +17,9 @@
 //
 // A pre-cue (to-do for before an item starts):
 //   { kind: "precue", anchor: { cueId, cueName }, text: "Swap HH mic", done: false, dept: "" }
+//
+// The editor's message to every viewer (always shared; the newest one counts):
+//   { kind: "message", text: "Hold, 5 minutes" }
 //
 // Anchoring. Cues are tied to the ITEM — the QLab cue that is the song, usually
 // an audio/video file — by its uniqueID, and timed on that cue's own elapsed
@@ -219,6 +222,35 @@ export function buildPrecueData({ target, text, done = false, dept = '' }) {
     done: !!done,
     dept: String(dept ?? '').trim(),
   };
+}
+
+// ─── Editor message ─────────────────────────────────────────────────────────
+// Sending again updates the same item, so there's normally one. The relay
+// keeps createdAt across that, so updatedAt is both "sent at" and what tells
+// one message from the next. No fixed id: anyone with the show code could take
+// it with a private item, and the relay would then refuse the editor's.
+const MESSAGE_MAX = 200;
+
+export function buildMessageData(text) {
+  return { kind: 'message', text: String(text ?? '').trim().slice(0, MESSAGE_MAX) };
+}
+
+function normalizeMessage(item) {
+  if (item?.visibility !== 'shared' || item.data?.kind !== 'message' || typeof item.data.text !== 'string') return null;
+  const { text } = buildMessageData(item.data.text);
+  return text ? { id: item.id, text, sentAt: item.updatedAt } : null;
+}
+
+// Every message, oldest first: the last one is current. Two editors sending
+// at the same moment can leave more than one.
+export function allMessages(items) {
+  return [...items.values()].map(normalizeMessage).filter(Boolean).sort((a, b) => a.sentAt - b.sentAt);
+}
+
+// What the banner shows: the current message, unless this device dismissed it.
+export function messageToShow(items, dismissedAt) {
+  const m = allMessages(items).at(-1);
+  return m && m.sentAt !== dismissedAt ? m : null;
 }
 
 // An item's own time from its QLab counters: seconds into its action, or
